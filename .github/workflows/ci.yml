@@ -1,0 +1,144 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      llm_eval:
+        description: "Also run the extraction evaluation with the real Claude API (costs money, needs the ANTHROPIC_API_KEY secret)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: rcm-document-ai:local
+  # Every Python step runs inside the app image, so CI uses the same Tesseract build as production.
+  RUN: docker run --rm --network host -u root -v ${{ github.workspace }}:/app -w /app -e DATABASE_URL=postgresql://rcm:rcm-local-only@127.0.0.1:5435/rcm rcm-document-ai:local
+
+jobs:
+  checks:
+    name: Lint, tests and evaluation gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      db:
+        image: pgvector/pgvector:1.0.0-pg17
+        env: {POSTGRES_USER: rcm, POSTGRES_PASSWORD: rcm-local-only, POSTGRES_DB: rcm}
+        ports: ["5435:5432"]
+        options: --health-cmd "pg_isready -U rcm" --health-interval 2s --health-retries 30
+    defaults:
+      run:
+        shell: bash   # -eo pipefail: a failing gate is not hidden by `| tee`
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build the app image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: ${{ env.IMAGE }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Lint and format
+        run: $RUN sh -c "ruff check . && ruff format --check ."
+
+      - name: Generate the synthetic EOBs (dev, test and fresh splits)
+        run: $RUN python -m rcm.synth
+
+      - name: Unit, API, worker and MCP tests
+        run: $RUN python -m pytest -q --cov --cov-report=term --cov-fail-under=80
+
+      - name: "Gate: no PHI in text bound for the model"
+        run: |
+          mkdir -p results
+          for split in test fresh; do
+            $RUN python -m rcm.evaluate_phi --split $split --max-leaks 0 --json results/phi-$split.json | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+
+      - name: "Gate: extraction accuracy and no silent errors (rules only)"
+        run: |
+          $RUN python -m rcm.evaluate --split test --llm off --max-silent-errors 0 --min-field-accuracy 0.99 \
+            --json results/extraction-test.json | tee -a "$GITHUB_STEP_SUMMARY"
+          $RUN python -m rcm.evaluate --split fresh --llm off --max-silent-errors 0 \
+            --json results/extraction-fresh.json | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: "LLM fallback path against the mock API (wiring check, not model accuracy)"
+        run: |
+          $RUN sh -c "python tests/mock_anthropic.py --port 8765 & sleep 1;
+            ANTHROPIC_API_KEY=mock ANTHROPIC_BASE_URL=http://127.0.0.1:8765 \
+            python -m rcm.evaluate --split test --llm on --max-silent-errors 0 --json results/extraction-mock-llm.json" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: "Gate: policy assistant retrieval"
+        run: |
+          $RUN python -m rcm.cli init
+          $RUN python -m rcm.evaluate_rag --split test --min-hit5 0.9 --json results/rag-test.json | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: evaluation-results, path: results}
+
+  stack:
+    name: Full stack end to end (compose, n8n, Celery, React UI, MCP)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the stack with n8n
+        run: docker compose --profile automation up -d --build --wait --wait-timeout 300
+      - name: Generate the synthetic EOBs
+        run: docker run --rm -u root -v ${{ github.workspace }}:/app -w /app ${{ env.IMAGE }} python -m rcm.synth --fresh 0   # same seeds as local runs, so the same documents
+      - name: n8n intake -> API -> Celery worker -> review alert
+        run: python3 tests/e2e_stack.py data/generated/test
+      - name: MCP server over stdio
+        run: docker compose exec -T api python tests/e2e_mcp.py
+      - uses: actions/setup-node@v4
+        with: {node-version: 24, cache: npm, cache-dependency-path: web/package-lock.json}
+      - name: Review UI in a browser (Playwright)
+        working-directory: web
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npx playwright test
+      - name: Service logs
+        if: failure()
+        run: docker compose --profile automation logs --no-color | tail -300
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: {name: playwright-report, path: web/playwright-report}
+
+  llm-eval:
+    name: Extraction with the real Claude API (manual, costs money)
+    if: github.event_name == 'workflow_dispatch' && inputs.llm_eval
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      db:
+        image: pgvector/pgvector:1.0.0-pg17
+        env: {POSTGRES_USER: rcm, POSTGRES_PASSWORD: rcm-local-only, POSTGRES_DB: rcm}
+        ports: ["5435:5432"]
+        options: --health-cmd "pg_isready -U rcm" --health-interval 2s --health-retries 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with: {context: ., load: true, tags: "${{ env.IMAGE }}", cache-from: type=gha}
+      - run: $RUN python -m rcm.synth --dev 0 --fresh 0
+      - name: Extraction evaluation with Claude as the fallback
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          mkdir -p results
+          docker run --rm --network host -u root -v "$PWD":/app -w /app -e ANTHROPIC_API_KEY $IMAGE \
+            python -m rcm.evaluate --split test --llm on --json results/extraction-claude.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with: {name: claude-evaluation, path: results}

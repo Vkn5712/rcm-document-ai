@@ -1,5 +1,5 @@
 # docker compose up -d --build --wait
-#   http://localhost:8080        review UI (React)
+#   http://localhost:8088        review UI (React)
 #   http://localhost:8000/docs   API
 # Optional profiles:
 #   --profile automation         n8n on http://localhost:5678 with the two workflows in n8n/
@@ -80,7 +80,7 @@ services:
   web:
     build: ./web
     image: rcm-document-ai-web:local
-    ports: ["8080:80"]
+    ports: ["${WEB_PORT:-8088}:80"]
     depends_on:
       api: {condition: service_healthy}
 
@@ -88,6 +88,15 @@ services:
     image: n8nio/n8n:3.5.7
     profiles: [automation]
     ports: ["5678:5678"]
+    # Import the workflows in n8n/, publish them (so their webhooks and schedules run) and start.
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        n8n import:workflow --separate --input=/workflows &&
+        n8n publish:workflow --id=rcmEobIntake01 &&
+        n8n publish:workflow --id=rcmReviewAlert1 &&
+        exec n8n start
     environment:
       RCM_API_URL: http://api:8000
       RCM_API_KEY: ${API_KEY:-local-dev-key}
@@ -106,6 +115,7 @@ services:
     pull_policy: never
     profiles: [automation]
     command: ["python", "tests/notify_sink.py"]
+    ports: ["127.0.0.1:9000:9000"]
 
   mock-llm:
     image: rcm-document-ai:local

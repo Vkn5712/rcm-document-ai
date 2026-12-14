@@ -15,7 +15,7 @@ from psycopg.types.json import Jsonb
 DEFAULT_DSN = "postgresql://rcm:rcm-local-only@127.0.0.1:5435/rcm"
 EMBED_DIM = 384
 
-SCHEMA = f"""
+SCHEMA = """
 CREATE EXTENSION IF NOT EXISTS vector;
 
 CREATE TABLE IF NOT EXISTS documents (
@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS audit_log (
     document_id uuid REFERENCES documents(id) ON DELETE CASCADE,
     actor       text NOT NULL,
     event       text NOT NULL,
-    detail      jsonb NOT NULL DEFAULT '{{}}',
+    detail      jsonb NOT NULL DEFAULT '{}',
     at          timestamptz NOT NULL DEFAULT now()
 );
 
@@ -63,7 +63,13 @@ CREATE TABLE IF NOT EXISTS llm_calls (
     at            timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE IF NOT EXISTS kb_chunks (
+"""
+
+# The policy library's chunks are derived data: kb.index() drops and rebuilds this table.
+# Postgres splits "CO-197" into "co" and "-197", so reason codes are indexed joined up ("CO197").
+KB_SCHEMA = f"""
+DROP TABLE IF EXISTS kb_chunks;
+CREATE TABLE kb_chunks (
     id        bigserial PRIMARY KEY,
     strategy  text NOT NULL,                      -- whole | fixed | heading
     doc       text NOT NULL,
@@ -71,11 +77,12 @@ CREATE TABLE IF NOT EXISTS kb_chunks (
     section   text NOT NULL,
     content   text NOT NULL,
     embedding vector({EMBED_DIM}) NOT NULL,
-    tsv       tsvector GENERATED ALWAYS AS (to_tsvector('english', title || ' ' || section || ' ' || content)) STORED
+    tsv       tsvector GENERATED ALWAYS AS (to_tsvector('english', regexp_replace(
+                  title || ' ' || section || ' ' || content, '(CO|PR|OA|PI)-([A-Z0-9]{{1,3}})', '\\1\\2', 'g'))) STORED
 );
-CREATE INDEX IF NOT EXISTS kb_chunks_embedding ON kb_chunks USING hnsw (embedding vector_cosine_ops);
-CREATE INDEX IF NOT EXISTS kb_chunks_tsv ON kb_chunks USING gin (tsv);
-CREATE INDEX IF NOT EXISTS kb_chunks_strategy ON kb_chunks (strategy);
+CREATE INDEX kb_chunks_embedding ON kb_chunks USING hnsw (embedding vector_cosine_ops);
+CREATE INDEX kb_chunks_tsv ON kb_chunks USING gin (tsv);
+CREATE INDEX kb_chunks_strategy ON kb_chunks (strategy);
 """
 
 

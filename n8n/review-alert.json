@@ -1,0 +1,100 @@
+{
+  "id": "rcmReviewAlert1",
+  "name": "Review alert: tell the team when EOBs are waiting",
+  "active": true,
+  "settings": {"executionOrder": "v1"},
+  "nodes": [
+    {
+      "id": "c2f0a1c2-0001-4a00-9000-000000000001",
+      "name": "Every 15 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 0],
+      "parameters": {"rule": {"interval": [{"field": "minutes", "minutesInterval": 15}]}}
+    },
+    {
+      "id": "c2f0a1c2-0002-4a00-9000-000000000002",
+      "name": "Run now",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 200],
+      "webhookId": "5d1c3c4e-6a9b-4f2b-8d0e-eb0b1a7e0002",
+      "parameters": {"httpMethod": "POST", "path": "review-alert", "responseMode": "lastNode", "responseData": "firstEntryJson", "options": {}}
+    },
+    {
+      "id": "c2f0a1c2-0003-4a00-9000-000000000003",
+      "name": "Get review queue",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [260, 100],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.RCM_API_URL }}/documents",
+        "sendQuery": true,
+        "queryParameters": {"parameters": [{"name": "status", "value": "needs_review"}, {"name": "limit", "value": "100"}]},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {"name": "X-API-Key", "value": "={{ $env.RCM_API_KEY }}"},
+            {"name": "X-User", "value": "n8n-review-alert"}
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c2f0a1c2-0004-4a00-9000-000000000004",
+      "name": "Anything waiting?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [520, 100],
+      "parameters": {
+        "conditions": {
+          "options": {"caseSensitive": true, "leftValue": "", "typeValidation": "loose"},
+          "conditions": [
+            {
+              "id": "d1",
+              "leftValue": "={{ $json.count }}",
+              "rightValue": 0,
+              "operator": {"type": "number", "operation": "gt"}
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c2f0a1c2-0005-4a00-9000-000000000005",
+      "name": "Post to team channel",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [780, 0],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.NOTIFY_URL }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.count + ' EOB(s) need review. Oldest: ' + $json.documents[$json.documents.length - 1].created_at.slice(0, 16) + '. Payers: ' + [...new Set($json.documents.map(d => d.payer || 'unknown layout'))].join(', ') + '.', count: $json.count }) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "c2f0a1c2-0006-4a00-9000-000000000006",
+      "name": "Nothing to report",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [780, 200],
+      "parameters": {}
+    }
+  ],
+  "connections": {
+    "Every 15 minutes": {"main": [[{"node": "Get review queue", "type": "main", "index": 0}]]},
+    "Run now": {"main": [[{"node": "Get review queue", "type": "main", "index": 0}]]},
+    "Get review queue": {"main": [[{"node": "Anything waiting?", "type": "main", "index": 0}]]},
+    "Anything waiting?": {"main": [
+      [{"node": "Post to team channel", "type": "main", "index": 0}],
+      [{"node": "Nothing to report", "type": "main", "index": 0}]
+    ]}
+  }
+}

@@ -1,0 +1,21 @@
+server {
+    listen 80;
+    root /usr/share/nginx/html;
+    client_max_body_size 11m;
+
+    # Look the API up through Docker's DNS on each request (cached 10 s), so a restarted API
+    # container with a new IP is found. A fixed proxy_pass host is resolved once, at startup.
+    resolver 127.0.0.11 valid=10s;
+    set $api_upstream http://api:8000;
+
+    location /api/ {
+        # The API key is added here, so it never reaches the browser.
+        proxy_set_header X-API-Key ${API_KEY};
+        rewrite ^/api/(.*)$ /$1 break;
+        proxy_pass $api_upstream;
+    }
+
+    location / {
+        try_files $uri /index.html;
+    }
+}

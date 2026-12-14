@@ -76,8 +76,7 @@ def database():
 
     c = db.connect()
     db.migrate(c)
-    if c.execute("SELECT count(*) AS n FROM kb_chunks").fetchone()["n"] == 0:
-        kb.index(c)
+    kb.index(c)
     yield c
     c.close()
 

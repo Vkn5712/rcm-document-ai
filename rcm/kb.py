@@ -133,21 +133,29 @@ def build_chunks(strategy: str) -> list[Chunk]:
     return [c for doc, title, text in load_docs() for c in CHUNKERS[strategy](doc, title, text)]
 
 
-def index(conn, strategies: list[str] | None = None) -> dict[str, int]:
+def index(conn) -> dict[str, int]:
+    """Rebuild the chunk table with every strategy."""
     counts = {}
-    for strategy in strategies or STRATEGIES:
+    rows = []
+    for strategy in STRATEGIES:
         chunks = build_chunks(strategy)
         vectors = embed_passages([c.content for c in chunks])
-        with conn.transaction():
-            conn.execute("DELETE FROM kb_chunks WHERE strategy = %s", (strategy,))
-            with conn.cursor() as cur:
-                cur.executemany(
-                    "INSERT INTO kb_chunks (strategy, doc, title, section, content, embedding) VALUES (%s, %s, %s, %s, %s, %s)",
-                    [(strategy, c.doc, c.title, c.section, c.content, v) for c, v in zip(chunks, vectors)],
-                )
+        rows += [(strategy, c.doc, c.title, c.section, c.content, v) for c, v in zip(chunks, vectors)]
         counts[strategy] = len(chunks)
+    with conn.transaction():
+        conn.execute(db.KB_SCHEMA)
+        with conn.cursor() as cur:
+            cur.executemany(
+                "INSERT INTO kb_chunks (strategy, doc, title, section, content, embedding) VALUES (%s, %s, %s, %s, %s, %s)", rows
+            )
     conn.execute("ANALYZE kb_chunks")
     return counts
+
+
+def keyword_query(question: str) -> str:
+    """An OR query of the question's words, with reason codes joined up like the index ("CO197")."""
+    text = re.sub(r"\b(CO|PR|OA|PI)-([A-Z0-9]{1,3})\b", r"\1\2", question, flags=re.I)
+    return " | ".join(re.findall(r"[A-Za-z0-9]{3,}", text)) or "x"
 
 
 @dataclass
@@ -175,7 +183,7 @@ def search(conn, query: str, strategy: str = DEFAULT_STRATEGY, k: int = 5, mode:
         for rank, r in enumerate(vec):
             ranks[r["id"]] = ranks.get(r["id"], 0) + 1 / (RRF_K + rank + 1)
     if mode in ("keyword", "hybrid"):
-        words = " | ".join(re.findall(r"[A-Za-z0-9]{3,}", query)) or "x"
+        words = keyword_query(query)
         kw = conn.execute(
             "SELECT id FROM kb_chunks WHERE strategy = %s AND tsv @@ to_tsquery('english', %s) "
             "ORDER BY ts_rank_cd(tsv, to_tsquery('english', %s)) DESC LIMIT %s",

@@ -412,11 +412,15 @@ def main() -> None:
     ap.add_argument("--out", default="data/generated")
     ap.add_argument("--dev", type=int, default=8, help="documents per known layout in the dev split")
     ap.add_argument("--test", type=int, default=12, help="documents per layout in the test split")
+    ap.add_argument(
+        "--fresh", type=int, default=12, help="documents per layout in the fresh split: a final check, never used to tune anything"
+    )
     args = ap.parse_args()
     out = Path(args.out)
     dev = generate(out, "dev", args.dev, KNOWN_LAYOUTS, seed=1)
     test = generate(out, "test", args.test, KNOWN_LAYOUTS + HELD_OUT_LAYOUTS, seed=2)
-    print(f"wrote {len(dev)} dev and {len(test)} test documents under {out}")
+    fresh = generate(out, "fresh", args.fresh, KNOWN_LAYOUTS + HELD_OUT_LAYOUTS, seed=3)
+    print(f"wrote {len(dev)} dev, {len(test)} test and {len(fresh)} fresh documents under {out}")
 
 
 if __name__ == "__main__":

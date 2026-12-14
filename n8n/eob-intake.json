@@ -1,0 +1,52 @@
+{
+  "id": "rcmEobIntake01",
+  "name": "EOB intake: receive a PDF and queue it for extraction",
+  "active": true,
+  "settings": {"executionOrder": "v1"},
+  "nodes": [
+    {
+      "id": "b1f0a1c2-0001-4a00-9000-000000000001",
+      "name": "EOB received",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 0],
+      "webhookId": "5d1c3c4e-6a9b-4f2b-8d0e-eb0b1a7e0001",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "eob-intake",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryJson",
+        "options": {}
+      }
+    },
+    {
+      "id": "b1f0a1c2-0002-4a00-9000-000000000002",
+      "name": "Upload to RCM API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [260, 0],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.RCM_API_URL }}/documents",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {"name": "X-API-Key", "value": "={{ $env.RCM_API_KEY }}"},
+            {"name": "X-User", "value": "n8n-intake"}
+          ]
+        },
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {"parameterType": "formBinaryData", "name": "file", "inputDataFieldName": "={{ Object.keys($binary)[0] }}"}
+          ]
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "EOB received": {"main": [[{"node": "Upload to RCM API", "type": "main", "index": 0}]]}
+  }
+}

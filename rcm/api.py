@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, UploadFile
-from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.responses import FileResponse, PlainTextResponse, Response
 from pydantic import BaseModel, ValidationError
 
 from rcm import db, kb
@@ -135,6 +135,24 @@ def get_file(doc_id: str, actor: str = Depends(user), c=Depends(conn)):
         raise HTTPException(410, "the file was deleted under the retention policy")
     db.audit(c, doc_id, actor, "file_viewed")
     return FileResponse(path, media_type="application/pdf")
+
+
+@app.get("/documents/{doc_id}/preview.png")
+def preview(doc_id: str, page: int = Query(1, ge=1), actor: str = Depends(user), c=Depends(conn)) -> Response:
+    """One page as a PNG, so the review screen shows the document in any browser."""
+    import pypdfium2 as pdfium
+
+    row = _get(c, doc_id)
+    path = UPLOAD_DIR / f"{row['sha256']}.pdf"
+    if row["file_purged"] or not path.exists():
+        raise HTTPException(410, "the file was deleted under the retention policy")
+    pdf = pdfium.PdfDocument(path.read_bytes())
+    if page > len(pdf):
+        raise HTTPException(404, f"the document has {len(pdf)} page(s)")
+    buf = io.BytesIO()
+    pdf[page - 1].render(scale=1.5).to_pil().save(buf, "PNG")
+    db.audit(c, doc_id, actor, "file_viewed", {"page": page})
+    return Response(buf.getvalue(), media_type="image/png")
 
 
 class Review(BaseModel):

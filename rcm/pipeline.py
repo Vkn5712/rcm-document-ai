@@ -58,6 +58,7 @@ def process(pdf: bytes, use_llm: bool | None = None) -> Outcome:
         out.layout = layout
         if eob is None:
             out.steps.append("rules: no rules for this layout")
+            rules_issues = [Issue("document", "layout_unknown", "no extraction rules for this payer's layout").to_dict()]
         else:
             rules_issues = [i.to_dict() for i in validate(eob)]
             out.eob = eob.model_dump(mode="json")

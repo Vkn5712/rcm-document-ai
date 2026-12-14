@@ -13,7 +13,7 @@ ENV FASTEMBED_CACHE_PATH=/opt/fastembed
 RUN python -c "from fastembed import TextEmbedding; TextEmbedding('BAAI/bge-small-en-v1.5')"
 
 COPY . .
-RUN useradd --create-home --uid 10001 app && mkdir -p /data/uploads && chown -R app /data /app
+RUN useradd --create-home --uid 10001 app && mkdir -p /data/uploads && chown -R app /data /app /opt/fastembed
 USER app
 ENV UPLOAD_DIR=/data/uploads PYTHONUNBUFFERED=1
 EXPOSE 8000
