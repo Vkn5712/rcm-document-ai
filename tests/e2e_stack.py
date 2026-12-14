@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import sys
 import time
+import urllib.error
 import urllib.request
 import uuid
 from pathlib import Path
@@ -40,7 +41,21 @@ def post_pdf(url: str, path: Path) -> dict:
     return request(url, body, {"Content-Type": f"multipart/form-data; boundary={boundary}"})
 
 
+def wait_for_webhooks(timeout: float = 120) -> None:
+    """n8n registers published webhooks a few seconds after it reports ready: until then they 404."""
+    deadline = time.time() + timeout
+    while True:
+        try:
+            request(f"{N8N}/webhook/review-alert", b"", method="POST")
+            return
+        except urllib.error.HTTPError as exc:
+            if exc.code != 404 or time.time() > deadline:
+                raise
+            time.sleep(3)
+
+
 def main(folder: Path) -> None:
+    wait_for_webhooks()
     picks = ["test-northwind-04", "test-cedar-05-scan", "test-harbor-06", "test-bluepeak-07-scan"]
     truth = {p: json.loads((folder / f"{p}.json").read_text()) for p in picks}
     ids = {}
