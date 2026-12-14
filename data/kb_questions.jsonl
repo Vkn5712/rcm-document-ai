@@ -1,0 +1,47 @@
+{"split": "dev", "q": "How many days after the date of service can we still send an original claim to Northwind?", "doc": "northwind-provider-manual", "evidence": "90 days from the date of service"}
+{"split": "dev", "q": "Which code do we put on a Bluepeak telehealth visit so it is not denied?", "doc": "bluepeak-provider-manual", "evidence": "modifier 95"}
+{"split": "dev", "q": "How often must a provider re-attest their CAQH profile?", "doc": "credentialing-sop", "evidence": "re-attest every 120 days"}
+{"split": "dev", "q": "What does a PR-3 adjustment mean and what should I do if the patient already paid at the front desk?", "doc": "carc-reference", "evidence": "apply that payment against the PR-3"}
+{"split": "dev", "q": "Who has to approve writing off a 300 dollar denial?", "doc": "denial-management-sop", "evidence": "100 to 500 dollars: team lead approval"}
+{"split": "dev", "q": "The state Medicaid program denied a claim saying another plan should pay. The patient is in a managed care plan. What now?", "doc": "cedar-medicaid-manual", "evidence": "bill the managed care plan, not the state"}
+{"split": "dev", "q": "When is a CO-18 denial caused by us?", "doc": "northwind-provider-manual", "evidence": "Submitting a corrected claim as a new claim causes a CO-18"}
+{"split": "dev", "q": "How long is a Bluepeak prior authorization good for?", "doc": "bluepeak-provider-manual", "evidence": "Bluepeak authorizations are valid for 90 days"}
+{"split": "dev", "q": "What should we do with an EFT that has no remittance after a few days?", "doc": "payment-posting-sop", "evidence": "If an EFT has no remittance after 3 business days"}
+{"split": "dev", "q": "Can I paste an EOB into ChatGPT on my personal account to read it faster?", "doc": "ai-and-phi-policy", "evidence": "Never paste patient information into a personal or free AI account"}
+{"split": "dev", "q": "What is the difference between a CO and a PR group code?", "doc": "carc-reference", "evidence": "Never bill the patient for a CO amount"}
+{"split": "dev", "q": "Does Northwind need an authorization for physical therapy?", "doc": "northwind-provider-manual", "evidence": "Physical therapy after the 12th visit"}
+{"split": "dev", "q": "How long does commercial credentialing usually take?", "doc": "credentialing-sop", "evidence": "90 to 120 days from a complete application"}
+{"split": "dev", "q": "Can we charge a Medicaid patient for a line the plan denied because of our billing mistake?", "doc": "cedar-medicaid-manual", "evidence": "Medicaid members cannot be billed for covered services"}
+{"split": "dev", "q": "What is our posting accuracy target?", "doc": "payment-posting-sop", "evidence": "posting accuracy target is 98 percent"}
+{"split": "dev", "q": "How should a bundled service denial be handled?", "doc": "carc-reference", "evidence": "Check whether a modifier such as 59 or XU"}
+{"split": "dev", "answerable": false, "q": "What is the reimbursement rate for CPT 99214 under the Medicare physician fee schedule this year?"}
+{"split": "dev", "answerable": false, "q": "How many vacation days do billing specialists get?"}
+{"split": "dev", "answerable": false, "q": "What is the phone number for Aetna provider services?"}
+{"split": "dev", "answerable": false, "q": "How do I reset my password for the practice management system?"}
+{"split": "dev", "answerable": false, "q": "Which ICD-10 code should be used for type 2 diabetes without complications?"}
+{"split": "test", "q": "Our first appeal with Northwind was upheld. How long do we have to go to the next level?", "doc": "northwind-provider-manual", "evidence": "within 30 days of the first-level decision letter"}
+{"split": "test", "q": "What is the deadline to appeal a Northwind denial?", "doc": "northwind-provider-manual", "evidence": "within 60 days of the date on the EOB"}
+{"split": "test", "q": "Bluepeak denied a sleep study for missing auth. Was auth required?", "doc": "bluepeak-provider-manual", "evidence": "Sleep studies"}
+{"split": "test", "q": "Does Bluepeak pay for phone-only visits?", "doc": "bluepeak-provider-manual", "evidence": "Audio-only visits are not covered"}
+{"split": "test", "q": "How long do we have to request a reconsideration from Bluepeak for a coding mistake?", "doc": "bluepeak-provider-manual", "evidence": "within 90 days of the EOB date"}
+{"split": "test", "q": "A patient got Medicaid backdated. What happens to what they already paid us?", "doc": "cedar-medicaid-manual", "evidence": "refund any amount the patient paid for covered services"}
+{"split": "test", "q": "What is Cedar Valley Medicaid's filing limit when a commercial plan paid first?", "doc": "cedar-medicaid-manual", "evidence": "120 days from the other payer's EOB, whichever is later"}
+{"split": "test", "q": "We have a CO-197 denial. What should we check first?", "doc": "carc-reference", "evidence": "check whether an authorization exists and was simply not attached"}
+{"split": "test", "q": "What do we need to win a timely filing appeal?", "doc": "carc-reference", "evidence": "proof of timely filing, such as a clearinghouse acceptance report"}
+{"split": "test", "q": "A claim was denied CO-B7. Which team handles it?", "doc": "carc-reference", "evidence": "Send it to the credentialing team"}
+{"split": "test", "q": "Can a new doctor see Northwind patients while credentialing is pending if we backdate later?", "doc": "northwind-provider-manual", "evidence": "Northwind does not grant retroactive effective dates"}
+{"split": "test", "q": "How often does Medicare make providers revalidate enrollment?", "doc": "credentialing-sop", "evidence": "Medicare requires revalidation every 5 years"}
+{"split": "test", "q": "Which documents do we collect from a provider before starting payer applications?", "doc": "credentialing-sop", "evidence": "malpractice insurance certificate of insurance"}
+{"split": "test", "q": "Do we post a claim line that paid nothing?", "doc": "payment-posting-sop", "evidence": "A zero-pay line is still posted"}
+{"split": "test", "q": "How quickly must a Medicaid overpayment be returned?", "doc": "payment-posting-sop", "evidence": "returned within 60 days of identification"}
+{"split": "test", "q": "Which denials go to the coding team?", "doc": "denial-management-sop", "evidence": "Coding denials:** CO-4, CO-11, CO-97"}
+{"split": "test", "q": "When do we follow up on an appeal that the payer has not answered?", "doc": "denial-management-sop", "evidence": "if there is no response in 30 days"}
+{"split": "test", "q": "Does a 50 dollar timely filing write-off need a supervisor?", "doc": "denial-management-sop", "evidence": "Timely filing write-offs (CO-29) always need supervisor approval"}
+{"split": "test", "q": "What happens to the PDF of an EOB after we post it?", "doc": "ai-and-phi-policy", "evidence": "deleted 30 days after their data has been posted"}
+{"split": "test", "q": "I think I sent patient data to the wrong AI tool. Who do I tell and by when?", "doc": "ai-and-phi-policy", "evidence": "privacy officer within 24 hours"}
+{"split": "test", "answerable": false, "q": "What is the CMS conversion factor for 2026?"}
+{"split": "test", "answerable": false, "q": "How do I submit a claim to UnitedHealthcare?"}
+{"split": "test", "answerable": false, "q": "What is the dress code for the Gurugram office?"}
+{"split": "test", "answerable": false, "q": "What modifier is used for bilateral procedures?"}
+{"split": "test", "answerable": false, "q": "How do I calculate a provider's RVUs?"}
+{"split": "test", "answerable": false, "q": "What does the HCPCS code J1100 cover?"}

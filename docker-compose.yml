@@ -1,0 +1,119 @@
+# docker compose up -d --build --wait
+#   http://localhost:8080        review UI (React)
+#   http://localhost:8000/docs   API
+# Optional profiles:
+#   --profile automation         n8n on http://localhost:5678 with the two workflows in n8n/
+#   --profile mock-llm           a fake Anthropic API, for trying the LLM path without a key
+name: rcm-document-ai
+
+x-app: &app
+  image: rcm-document-ai:local
+  environment: &env
+    DATABASE_URL: postgresql://rcm:rcm-local-only@db:5432/rcm
+    REDIS_URL: redis://redis:6379/0
+    UPLOAD_DIR: /data/uploads
+    API_KEY: ${API_KEY:-local-dev-key}
+    ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    ANTHROPIC_BASE_URL: ${ANTHROPIC_BASE_URL:-https://api.anthropic.com}
+    LLM_MODEL: ${LLM_MODEL:-claude-opus-5-5}
+    LLM_DAILY_CALL_LIMIT: ${LLM_DAILY_CALL_LIMIT:-200}
+  volumes: [uploads:/data/uploads]
+
+services:
+  db:
+    image: pgvector/pgvector:1.0.0-pg17
+    environment: {POSTGRES_USER: rcm, POSTGRES_PASSWORD: rcm-local-only, POSTGRES_DB: rcm}
+    ports: ["127.0.0.1:5435:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rcm -d rcm"]
+      interval: 2s
+      retries: 30
+
+  redis:
+    image: redis:8.6.10-alpine
+    ports: ["127.0.0.1:6380:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      retries: 30
+
+  init:
+    <<: *app
+    build: .
+    command: ["python", "-m", "rcm.cli", "init"]
+    depends_on:
+      db: {condition: service_healthy}
+
+  api:
+    <<: *app
+    pull_policy: never
+    ports: ["8000:8000"]
+    depends_on:
+      init: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 3s
+      retries: 30
+
+  worker:
+    <<: *app
+    pull_policy: never
+    command: ["celery", "-A", "rcm.worker", "worker", "--loglevel=INFO", "--concurrency=2"]
+    depends_on:
+      init: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A rcm.worker inspect ping -d celery@$$HOSTNAME --timeout 5"]
+      interval: 10s
+      retries: 12
+
+  beat:
+    <<: *app
+    pull_policy: never
+    command: ["celery", "-A", "rcm.worker", "beat", "--loglevel=INFO", "--schedule=/tmp/celerybeat-schedule"]
+    depends_on:
+      init: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+
+  web:
+    build: ./web
+    image: rcm-document-ai-web:local
+    ports: ["8080:80"]
+    depends_on:
+      api: {condition: service_healthy}
+
+  n8n:
+    image: n8nio/n8n:3.5.7
+    profiles: [automation]
+    ports: ["5678:5678"]
+    environment:
+      RCM_API_URL: http://api:8000
+      RCM_API_KEY: ${API_KEY:-local-dev-key}
+      NOTIFY_URL: ${NOTIFY_URL:-http://notify-sink:9000/notify}
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_SECURE_COOKIE: "false"
+      GENERIC_TIMEZONE: UTC
+    volumes: ["./n8n:/workflows:ro", "n8ndata:/home/node/.n8n"]
+    depends_on:
+      api: {condition: service_healthy}
+
+  notify-sink:
+    # Stands in for a Teams or Slack incoming webhook: logs what n8n would post.
+    image: rcm-document-ai:local
+    pull_policy: never
+    profiles: [automation]
+    command: ["python", "tests/notify_sink.py"]
+
+  mock-llm:
+    image: rcm-document-ai:local
+    pull_policy: never
+    profiles: [mock-llm]
+    command: ["python", "tests/mock_anthropic.py", "--port", "8765"]
+
+volumes:
+  pgdata:
+  uploads:
+  n8ndata:

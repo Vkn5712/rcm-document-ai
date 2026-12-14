@@ -1,0 +1,25 @@
+[project]
+name = "rcm-document-ai"
+version = "1.0.0"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+pythonpath = [".", "tests"]
+testpaths = ["tests"]
+addopts = "-p no:cacheprovider"
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.coverage.run]
+source = ["rcm"]
+omit = ["rcm/synth.py", "rcm/evaluate*.py", "rcm/cli.py"]
+
+[tool.ruff]
+line-length = 140
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S"]
+ignore = ["S101", "S608", "S311", "B008", "S104", "E731", "B905"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]
